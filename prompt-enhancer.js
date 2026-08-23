@@ -8,6 +8,11 @@ const categoryTerms = {
     emergency: /emergency|disaster response|first responder|public safety|incident command|resilient communications|backup link/i,
     microwave: /microwave backhaul|microwave link|point.to.point radio|ptp link|parabolic antenna|relay site/i,
     cloud: /cloud infrastructure|cloud data center|hybrid cloud|edge computing|edge site|container cluster|virtual machine/i,
+    power: /power system|electricity|generator|battery backup|ups|inverter|rectifier|transformer|solar panel|power distribution/i,
+    fiberoptic: /fiber optic|fibre optic|optical fiber|ftth|fttx|gpon|xgs-pon|otdr|fiber splice|fusion splice/i,
+    datacenter: /data center|datacenter|server room|server rack|colocation|raised floor|data hall/i,
+    maintenance: /maintenance|technician|repair|installation|inspection|fault|outage|restoration|cable tester|field work/i,
+    broadcast: /broadcast|transmitter|television|radio station|studio|headend|modulation|encoder|decoder/i,
     mobile: /mobile|cellular|4g|5g|lte|nr |cell site|cell tower|macro cell|small cell|coverage|radio access|radio unit|antenna|wireless/i,
     network: /network|switch|router|data center|datacenter|noc|network operations|ethernet|ip |server|patch panel|sfp|transceiver|ups|rack/i,
     broadband: /broadband|fiber|fibre|ftth|fttx|pon|gpon|xgs-pon|last.mile|optical network terminal|ont|splice|internet/i,
@@ -25,7 +30,7 @@ function chooseSetting(prompt, category) {
 }
 
 function chooseCategory(prompt) {
-    const priority = ['router', 'iot', 'voip', 'cybersecurity', 'emergency', 'microwave', 'cloud', 'mobile', 'satellite', 'undersea', 'broadband', 'network'];
+    const priority = ['router', 'iot', 'voip', 'cybersecurity', 'emergency', 'maintenance', 'fiberoptic', 'datacenter', 'power', 'broadcast', 'microwave', 'cloud', 'mobile', 'satellite', 'undersea', 'broadband', 'network'];
     return priority.find(category => categoryTerms[category].test(prompt));
 }
 
