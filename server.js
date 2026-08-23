@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const dotenv = require('dotenv');
 const path = require('path');
+const { enhancePrompt } = require('./prompt-enhancer');
 
 // Load environment variables from .env file
 dotenv.config();
@@ -17,6 +18,16 @@ const upload = multer({ storage: multer.memoryStorage() });
 // Serve static files (like index.html) from the "public" folder
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
+
+app.post('/api/enhance-prompt', (req, res) => {
+    const prompt = req.body?.prompt;
+
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+        return res.status(400).json({ error: "A non-empty prompt is required." });
+    }
+
+    res.json({ prompt: enhancePrompt(prompt) });
+});
 
 // Secure Proxy Endpoint: Frontend sends audio here; server talks to Groq
 app.post('/api/transcribe', upload.single('file'), async (req, res) => {
@@ -75,7 +86,7 @@ app.post('/api/transcribe', upload.single('file'), async (req, res) => {
         const data = await groqResponse.json();
         
         // 4. Send the transcription text and prompt back to the frontend
-        res.json({ text: data.text, prompt: prompt || data.text });
+        res.json({ text: data.text, prompt: enhancePrompt(prompt || data.text) });
 
     } catch (error) {
         console.error("Transcription error:", error);

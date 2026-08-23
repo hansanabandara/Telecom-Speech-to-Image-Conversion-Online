@@ -180,9 +180,21 @@
             async function generateFromPrompt(promptText) {
                 try {
                     statusDiv.innerText = "Status: Generating image from prompt...";
-                    transcriptionDiv.innerText = `Prompt: "${promptText}"`;
+                    const response = await fetch("/api/enhance-prompt", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ prompt: promptText })
+                    });
 
-                    const encodedPrompt = encodeURIComponent(promptText);
+                    if (!response.ok) {
+                        throw new Error("Unable to enhance the prompt.");
+                    }
+
+                    const data = await response.json();
+                    const enhancedPrompt = data.prompt || promptText;
+                    transcriptionDiv.innerText = `Prompt: "${enhancedPrompt}"`;
+
+                    const encodedPrompt = encodeURIComponent(enhancedPrompt);
                     const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux&width=512&height=512`;
 
                     resultImage.src = imageUrl;
@@ -226,7 +238,7 @@
 
                     statusDiv.innerText = "Status: Generating image...";
                     const encodedPrompt = encodeURIComponent(imagePrompt);
-                    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux&width=512&height=512`;
+                    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux-realism&width=512&height=512`;
 
                     resultImage.src = imageUrl;
                     resultImage.style.display = "block";
