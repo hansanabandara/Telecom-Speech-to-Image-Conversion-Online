@@ -9,6 +9,8 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const openRouterApiKey = process.env['OPEN-ROUTER-API'];
+const openRouterImageModel = process.env.OPENROUTER_IMAGE_MODEL || 'google/gemini-2.5-flash-image';
 const groqApiKey = process.env.GROQ_API_KEY || process.env.GROQ_API || process.env['GROQ-API'] || process.env.OPENAI_API_KEY || process.env.OPENAI_KEY;
 const groqApiKeyName = process.env.GROQ_API_KEY ? 'GROQ_API_KEY' : process.env.GROQ_API ? 'GROQ_API' : process.env['GROQ-API'] ? 'GROQ-API' : process.env.OPENAI_API_KEY ? 'OPENAI_API_KEY' : process.env.OPENAI_KEY ? 'OPENAI_KEY' : null;
 
@@ -27,6 +29,57 @@ app.post('/api/enhance-prompt', (req, res) => {
     }
 
     res.json({ prompt: enhancePrompt(prompt) });
+});
+
+app.post('/api/generate-image', async (req, res) => {
+    const prompt = req.body?.prompt;
+
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+        return res.status(400).json({ error: "A non-empty prompt is required." });
+    }
+
+    if (!openRouterApiKey) {
+        return res.status(500).json({ error: "Missing OpenRouter API key. Set OPEN-ROUTER-API in your .env file." });
+    }
+
+    try {
+        const response = await fetch('https://openrouter.ai/api/v1/images', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${openRouterApiKey}`,
+                'Content-Type': 'application/json',
+                'HTTP-Referer': `http://localhost:${PORT}`,
+                'X-Title': 'Telecom Speech to Image Generator'
+            },
+            body: JSON.stringify({
+                model: openRouterImageModel,
+                prompt: prompt.trim(),
+                n: 1,
+                size: '1024x1024'
+            })
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('OpenRouter API error', { status: response.status, body: errorText });
+            return res.status(response.status).json({ error: 'OpenRouter image generation failed.' });
+        }
+
+        const data = await response.json();
+        const image = data.data?.[0];
+        const imageUrl = image?.b64_json
+            ? `data:${image.media_type || 'image/png'};base64,${image.b64_json}`
+            : null;
+
+        if (!imageUrl) {
+            return res.status(502).json({ error: 'OpenRouter returned no generated image.' });
+        }
+
+        res.json({ imageUrl, model: openRouterImageModel });
+    } catch (error) {
+        console.error('Image generation error:', error);
+        res.status(503).json({ error: 'Unable to reach OpenRouter image generation service.' });
+    }
 });
 
 // Secure Proxy Endpoint: Frontend sends audio here; server talks to Groq
@@ -86,7 +139,11 @@ app.post('/api/transcribe', upload.single('file'), async (req, res) => {
         const data = await groqResponse.json();
         
         // 4. Send the transcription text and prompt back to the frontend
-        res.json({ text: data.text, prompt: enhancePrompt(prompt || data.text) });
+        const transcribedText = data.text || '';
+        const imagePrompt = req.body.enhance === 'false'
+            ? (prompt || transcribedText)
+            : enhancePrompt(prompt || transcribedText);
+        res.json({ text: transcribedText, prompt: imagePrompt });
 
     } catch (error) {
         console.error("Transcription error:", error);

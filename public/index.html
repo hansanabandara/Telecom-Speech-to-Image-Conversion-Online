@@ -43,14 +43,6 @@
                 border-radius: 5px; 
                 border: none; 
             }
-            #record-btn { 
-                background-color: #ff4757; 
-                color: white; 
-            }
-            #stop-btn { 
-                background-color: #2f3542; 
-                color: white; 
-            }
             #upload-btn { 
                 background-color: #1e90ff; 
                 color: white; 
@@ -59,9 +51,9 @@
                 background-color: #2ed573; 
                 color: white; 
             }
-            #stop-btn:disabled { 
-                background-color: #ced6e0; 
-                cursor: not-allowed; 
+            #skip-enhancement-btn { 
+                background-color: #747d8c; 
+                color: white; 
             }
             #status { 
                 margin-top: 15px; 
@@ -93,10 +85,9 @@
                 <input id="audio-file" type="file" accept=".mp3,audio/mpeg,audio/*" />
 
                 <div class="button-row">
-                    <button id="record-btn">Start Recording</button>
-                    <button id="stop-btn" disabled>Stop & Generate</button>
                     <button id="upload-btn">Upload Audio & Generate</button>
                     <button id="prompt-btn">Generate from Prompt</button>
+                    <button id="skip-enhancement-btn">Skip Keyword Enhancement</button>
                 </div>
             </div>
 
@@ -107,47 +98,14 @@
         </div>
 
         <script>
-            let mediaRecorder;
-            let audioChunks = [];
-            const recordBtn = document.getElementById('record-btn');
-            const stopBtn = document.getElementById('stop-btn');
             const uploadBtn = document.getElementById('upload-btn');
             const promptBtn = document.getElementById('prompt-btn');
+            const skipEnhancementBtn = document.getElementById('skip-enhancement-btn');
             const promptInput = document.getElementById('prompt-input');
             const audioFileInput = document.getElementById('audio-file');
             const statusDiv = document.getElementById('status');
             const transcriptionDiv = document.getElementById('transcription');
             const resultImage = document.getElementById('result-image');
-
-            recordBtn.addEventListener('click', async () => {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    mediaRecorder = new MediaRecorder(stream);
-                    audioChunks = [];
-
-                    mediaRecorder.ondataavailable = event => audioChunks.push(event.data);
-                    mediaRecorder.onstop = async () => {
-                        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                        await processVoiceAndImage(audioBlob, 'recording.wav');
-                    };
-
-                    mediaRecorder.start();
-                    statusDiv.innerText = "Status: Recording... Speak now!";
-                    recordBtn.disabled = true;
-                    stopBtn.disabled = false;
-                } catch (err) {
-                    alert("Error accessing microphone.");
-                    console.error(err);
-                }
-            });
-
-            stopBtn.addEventListener('click', () => {
-                mediaRecorder.stop();
-                mediaRecorder.stream.getTracks().forEach(track => track.stop());
-                statusDiv.innerText = "Status: Processing audio...";
-                recordBtn.disabled = false;
-                stopBtn.disabled = true;
-            });
 
             uploadBtn.addEventListener('click', async () => {
                 const selectedFile = audioFileInput.files[0];
@@ -177,45 +135,76 @@
                 await generateFromPrompt(promptText);
             });
 
-            async function generateFromPrompt(promptText) {
-                try {
-                    statusDiv.innerText = "Status: Generating image from prompt...";
-                    const response = await fetch("/api/enhance-prompt", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ prompt: promptText })
-                    });
+            skipEnhancementBtn.addEventListener('click', async () => {
+                const promptText = promptInput.value.trim();
 
-                    if (!response.ok) {
-                        throw new Error("Unable to enhance the prompt.");
+                if (promptText) {
+                    await generateFromPrompt(promptText, false);
+                    return;
+                }
+
+                const selectedFile = audioFileInput.files[0];
+                if (selectedFile) {
+                    await processVoiceAndImage(selectedFile, selectedFile.name, false);
+                    return;
+                }
+
+                alert("Please choose an audio file or enter a prompt first.");
+            });
+
+            async function generateFromPrompt(promptText, shouldEnhance = true) {
+                try {
+                    let imagePrompt = promptText;
+                    if (shouldEnhance) {
+                        statusDiv.innerText = "Status: Enhancing prompt keywords...";
+                        const enhancementResponse = await fetch("/api/enhance-prompt", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ prompt: promptText })
+                        });
+
+                        if (!enhancementResponse.ok) {
+                            throw new Error("Unable to enhance the prompt.");
+                        }
+
+                        const data = await enhancementResponse.json();
+                        imagePrompt = data.prompt || promptText;
                     }
 
-                    const data = await response.json();
-                    const enhancedPrompt = data.prompt || promptText;
-                    transcriptionDiv.innerText = `Prompt: "${enhancedPrompt}"`;
+                    transcriptionDiv.innerText = `Prompt: "${imagePrompt}"`;
+                    statusDiv.innerText = "Status: Generating image with Nano Banana...";
+                    const imageResponse = await fetch("/api/generate-image", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ prompt: imagePrompt })
+                    });
+                    const imageData = await imageResponse.json();
+                    if (!imageResponse.ok) {
+                        throw new Error(imageData.error || "Unable to generate the image.");
+                    }
 
-                    const encodedPrompt = encodeURIComponent(enhancedPrompt);
-                    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux&width=512&height=512`;
-
-                    resultImage.src = imageUrl;
+                    resultImage.src = imageData.imageUrl;
                     resultImage.style.display = "block";
 
                     resultImage.onload = () => {
                         statusDiv.innerText = "Status: Image generated successfully!";
                     };
                 } catch (error) {
-                    statusDiv.innerText = "Status: Error processing request";
+                    const message = error?.message || 'Unknown error';
+                    statusDiv.innerText = `Status: ${message}`;
+                    transcriptionDiv.innerText = message;
                     console.error(error);
                 }
             }
 
-            async function processVoiceAndImage(audioSource, fileName) {
+            async function processVoiceAndImage(audioSource, fileName, shouldEnhance = true) {
                 try {
                     statusDiv.innerText = "Status: Transcribing voice via local server...";
                     transcriptionDiv.innerText = '';
                     
                     const formData = new FormData();
                     formData.append("file", audioSource, fileName || "recording.wav");
+                    formData.append("enhance", String(shouldEnhance));
 
                     const response = await fetch("/api/transcribe", {
                         method: "POST",
@@ -236,11 +225,18 @@
                         ? `Transcription: "${transcribedText}"\nPrompt: "${imagePrompt}"`
                         : `Prompt: "${imagePrompt}"`;
 
-                    statusDiv.innerText = "Status: Generating image...";
-                    const encodedPrompt = encodeURIComponent(imagePrompt);
-                    const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?model=flux-realism&width=512&height=512`;
+                    statusDiv.innerText = "Status: Generating image with Nano Banana...";
+                    const imageResponse = await fetch("/api/generate-image", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ prompt: imagePrompt })
+                    });
+                    const imageData = await imageResponse.json();
+                    if (!imageResponse.ok) {
+                        throw new Error(imageData.error || "Unable to generate the image.");
+                    }
 
-                    resultImage.src = imageUrl;
+                    resultImage.src = imageData.imageUrl;
                     resultImage.style.display = "block";
 
                     resultImage.onload = () => {
