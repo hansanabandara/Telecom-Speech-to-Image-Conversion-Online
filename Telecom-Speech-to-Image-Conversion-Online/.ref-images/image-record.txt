@@ -1,0 +1,8 @@
+//routers
+img1: ZLT S20 4G LTE
+img2: ZTE ZXHN F660
+img3: HG180
+
+//infarstructure
+img4: Srilanken Telephone Tower
+img5: Srilanken Telephone Pole/Telephone lines

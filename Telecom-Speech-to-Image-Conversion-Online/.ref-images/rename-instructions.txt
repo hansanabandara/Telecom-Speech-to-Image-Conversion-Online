@@ -1,0 +1,4 @@
+{image name} {[tag1, tag2, etc]}.{file extention}
+ex: img1 [ZLT S20 4G LTE, zlt s20 4g lte, ZLTS204GLTE, zlts204glte, ZLT S20, zlt s20, ZLTS20,  zlts20].jpg
+
+try to keep the name img{number} for identification
