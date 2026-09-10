@@ -216,6 +216,31 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.9);
 }
 
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding-left: 24px;
+}
+
+.main-nav a {
+  color: #42627f;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 10px 13px;
+  border-radius: 9px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.main-nav a:hover,
+.main-nav a.active {
+  color: #0d66b3;
+  background: rgba(13, 102, 179, 0.1);
+}
+
 /* =========================================================
    LOGO
 ========================================================= */
@@ -1392,6 +1417,16 @@ body {
     padding: 0 17px;
   }
 
+  .main-nav {
+    gap: 2px;
+    padding-left: 12px;
+  }
+
+  .main-nav a {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+
   .slt-logo {
     width: 175px;
   }
@@ -1445,6 +1480,19 @@ body {
 }
 
 @media (max-width: 620px) {
+
+  .top-header {
+    height: auto;
+    min-height: 82px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+  }
+
+  .main-nav {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 0 4px;
+  }
 
   .powered-badge {
     padding: 0 12px;

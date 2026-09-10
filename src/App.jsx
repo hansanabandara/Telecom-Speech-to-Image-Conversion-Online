@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import axios from "axios";
 import "./App.css";
+import Navigation from "./Navigation.jsx";
 
 function App() {
   const [prompt, setPrompt] = useState("");
@@ -172,6 +173,8 @@ function App() {
             <span className="powered-dot"></span>
             <span>AI Powered</span>
           </div>
+
+          <Navigation />
 
         </header>
 
