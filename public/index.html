@@ -24,11 +24,17 @@
                 gap: 12px; 
                 margin-bottom: 20px; 
             }
-            input[type="text"], input[type="file"] { 
+            input[type="text"], input[type="file"], textarea { 
                 padding: 10px; 
                 border: 1px solid #dfe4ea; 
                 border-radius: 5px; 
                 font-size: 14px; 
+                width: 100%;
+                box-sizing: border-box;
+            }
+            textarea {
+                min-height: 80px;
+                resize: vertical;
             }
             .button-row { 
                 display: flex; 
@@ -79,6 +85,7 @@
 
         <div class="container">
             <h2>Voice-to-Image Generator</h2>
+            <p><a href="/tuning.html">Open reference tuning</a></p>
 
             <div class="controls">
                 <input id="prompt-input" type="text" placeholder="Enter a prompt for the image (optional)" />
@@ -87,7 +94,7 @@
                 <div class="button-row">
                     <button id="upload-btn">Upload Audio & Generate</button>
                     <button id="prompt-btn">Generate from Prompt</button>
-                    <button id="skip-enhancement-btn">Skip Keyword Enhancement</button>
+                    <button id="skip-enhancement-btn">Skip Reference Enhancement</button>
                 </div>
             </div>
 
@@ -155,12 +162,15 @@
             async function generateFromPrompt(promptText, shouldEnhance = true) {
                 try {
                     let imagePrompt = promptText;
+                    let referenceFileName = null;
                     if (shouldEnhance) {
-                        statusDiv.innerText = "Status: Enhancing prompt keywords...";
+                        statusDiv.innerText = "Status: Enhancing prompt with reference image context...";
                         const enhancementResponse = await fetch("/api/enhance-prompt", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ prompt: promptText })
+                            body: JSON.stringify({
+                                prompt: promptText
+                            })
                         });
 
                         if (!enhancementResponse.ok) {
@@ -169,6 +179,7 @@
 
                         const data = await enhancementResponse.json();
                         imagePrompt = data.prompt || promptText;
+                        referenceFileName = data.reference?.fileName || null;
                     }
 
                     transcriptionDiv.innerText = `Prompt: "${imagePrompt}"`;
@@ -176,7 +187,7 @@
                     const imageResponse = await fetch("/api/generate-image", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ prompt: imagePrompt })
+                        body: JSON.stringify({ prompt: imagePrompt, referenceFileName })
                     });
                     const imageData = await imageResponse.json();
                     if (!imageResponse.ok) {
@@ -229,7 +240,10 @@
                     const imageResponse = await fetch("/api/generate-image", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ prompt: imagePrompt })
+                        body: JSON.stringify({
+                            prompt: imagePrompt,
+                            referenceFileName: data.reference?.fileName || null
+                        })
                     });
                     const imageData = await imageResponse.json();
                     if (!imageResponse.ok) {

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reference Tuning</title>
+    <style>
+        :root { font-family: Arial, sans-serif; color: #202938; background: #eef2f7; }
+        body { max-width: 1000px; margin: 32px auto; padding: 16px; }
+        main { background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 4px 14px #1720331c; }
+        h1 { margin-top: 0; }
+        fieldset { border: 1px solid #d8dee8; border-radius: 6px; margin: 0 0 20px; padding: 16px; }
+        label { display: block; font-weight: 600; margin: 10px 0 6px; }
+        input, textarea { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #cbd3df; border-radius: 4px; font: inherit; }
+        textarea { min-height: 110px; resize: vertical; }
+        button { padding: 10px 14px; border: 0; border-radius: 4px; cursor: pointer; background: #1769aa; color: white; font-weight: 600; }
+        button.secondary { background: #657184; }
+        .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .status { min-height: 1.4em; color: #46556b; }
+        .references { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+        .reference { border: 1px solid #d8dee8; border-radius: 6px; padding: 12px; }
+        .reference img { width: 100%; height: 180px; object-fit: contain; background: #f4f6f9; border-radius: 4px; }
+        .reference small { color: #657184; word-break: break-word; }
+        .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+        .check input { width: auto; }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="/">Back to generator</a></p>
+    <h1>Reference tuning</h1>
+    <fieldset>
+        <legend>Generation settings</legend>
+        <label for="system-prompt">System prompt</label>
+        <textarea id="system-prompt"></textarea>
+        <label class="check"><input id="show-images" type="checkbox"> Show reference previews in the generator</label>
+        <button id="save-settings" type="button">Save settings</button>
+    </fieldset>
+    <fieldset>
+        <legend>Add reference image</legend>
+        <label for="new-image">Image</label>
+        <input id="new-image" type="file" accept="image/*">
+        <label for="new-base-name">Base name</label>
+        <input id="new-base-name" value="img6" placeholder="img6">
+        <label for="new-tags">Tags, separated by commas</label>
+        <input id="new-tags" placeholder="ZTE model, zte model, router">
+        <button id="upload-image" type="button">Upload reference</button>
+    </fieldset>
+    <p id="status" class="status"></p>
+    <section id="references" class="references"></section>
+</main>
+<script>
+    const systemPrompt = document.getElementById('system-prompt');
+    const showImages = document.getElementById('show-images');
+    const newImage = document.getElementById('new-image');
+    const newBaseName = document.getElementById('new-base-name');
+    const newTags = document.getElementById('new-tags');
+    const references = document.getElementById('references');
+    const status = document.getElementById('status');
+
+    function setStatus(message) { status.textContent = message; }
+    async function request(url, options) {
+        const response = await fetch(url, options);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Request failed.');
+        return data;
+    }
+
+    async function load() {
+        const [settings, imageData] = await Promise.all([
+            request('/api/tuning-settings'),
+            request('/api/reference-images')
+        ]);
+        systemPrompt.value = settings.systemPrompt || '';
+        showImages.checked = Boolean(settings.showImages);
+        references.innerHTML = '';
+        for (const item of imageData.entries || []) {
+            const card = document.createElement('article');
+            card.className = 'reference';
+            card.innerHTML = `<img src="${item.path}" alt=""><small>${item.fileName}</small>`;
+            const baseName = document.createElement('input');
+            baseName.value = item.fileName.split(' [')[0];
+            baseName.setAttribute('aria-label', 'Base name');
+            const tags = document.createElement('input');
+            tags.value = item.tags.join(', ');
+            tags.setAttribute('aria-label', 'Tags');
+            const save = document.createElement('button');
+            save.type = 'button';
+            save.textContent = 'Save image tags';
+            save.addEventListener('click', async () => {
+                try {
+                    await request('/api/reference-images', {
+                        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fileName: item.fileName, baseName: baseName.value, tags: tags.value.split(',') })
+                    });
+                    setStatus('Reference image updated.');
+                    await load();
+                } catch (error) { setStatus(error.message); }
+            });
+            card.append(baseName, tags, save);
+            references.append(card);
+        }
+    }
+
+    document.getElementById('save-settings').addEventListener('click', async () => {
+        try {
+            await request('/api/tuning-settings', {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ systemPrompt: systemPrompt.value, showImages: showImages.checked })
+            });
+            setStatus('Settings saved.');
+        } catch (error) { setStatus(error.message); }
+    });
+
+    document.getElementById('upload-image').addEventListener('click', async () => {
+        if (!newImage.files[0]) { setStatus('Choose an image first.'); return; }
+        const tags = newTags.value.split(',').map((tag) => tag.trim()).filter(Boolean);
+        if (!tags.length) { setStatus('Add at least one tag.'); return; }
+        const formData = new FormData();
+        formData.append('file', newImage.files[0]);
+        formData.append('trigger', tags[0]);
+        formData.append('baseName', newBaseName.value.trim() || 'reference');
+        formData.append('tags', JSON.stringify(tags));
+        try {
+            await request('/api/upload-reference-image', { method: 'POST', body: formData });
+            setStatus('Reference image uploaded.');
+            newImage.value = '';
+            await load();
+        } catch (error) { setStatus(error.message); }
+    });
+
+    load().catch((error) => setStatus(error.message));
+</script>
+</body>
+</html>
